@@ -1,0 +1,290 @@
+openapi: 3.0.0
+servers:
+  - url: "http://faridpens.my.id"
+    description: Production Server
+  - url: "http://localhost:5043"
+    description: Local Development Server
+info:
+  description: >-
+    This is an API spec for GuruAI application — a digital teacher's guide platform
+    for Informatics subject (Grade 7 Junior High School). The API provides structured
+    access to book chapters, sections, and content parsed from the teacher's guide PDF.
+  version: 1.0.0
+  title: OpenAPI GuruAI
+  license:
+    name: MIT
+
+tags:
+  - name: Chapter
+    description: Chapter (Bab) related endpoints
+  - name: Section
+    description: Section (Sub-Bab) related endpoints
+  - name: Content
+    description: Content (Isi Materi) related endpoints
+  - name: Admin
+    description: Admin-only endpoints for data management
+
+paths:
+
+  /chapters:
+    get:
+      summary: Get all chapters with full sections and contents
+      tags: [Chapter]
+      operationId: getChapters
+      responses:
+        "200":
+          description: List of all chapters with nested sections and contents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/chapterFull"
+
+  /chapters/{id}:
+    get:
+      summary: Get a specific chapter by ID
+      tags: [Chapter]
+      operationId: getChapterById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Chapter detail with nested sections and contents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/chapterFull"
+        "404":
+          description: Chapter not found
+
+  /sections:
+    get:
+      summary: Get all sections with their contents
+      tags: [Section]
+      operationId: getSections
+      responses:
+        "200":
+          description: List of all sections with nested contents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/sectionFull"
+
+  /sections/{id}:
+    get:
+      summary: Get a specific section by ID
+      tags: [Section]
+      operationId: getSectionById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Section detail with nested contents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/sectionFull"
+        "404":
+          description: Section not found
+
+  /contents:
+    get:
+      summary: Get all contents (flat list)
+      tags: [Content]
+      operationId: getContents
+      responses:
+        "200":
+          description: Flat list of all content items across all chapters
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/contentItem"
+
+  /contents/{id}:
+    get:
+      summary: Get a specific content item by ID
+      tags: [Content]
+      operationId: getContentById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Single content item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/contentItem"
+        "404":
+          description: Content not found
+
+  /import/seed:
+    post:
+      summary: Import or re-import seed data from bab1.json (Admin Only)
+      tags: [Admin]
+      operationId: importSeed
+      description: >-
+        Imports chapter data from the bab1.json seed file into the database.
+        If a chapter with the same OrderNumber or Title already exists,
+        it will be deleted and replaced with the new data.
+        WARNING: This will remove and re-insert all existing chapter data.
+      responses:
+        "200":
+          description: Seed imported successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/seedImportResult"
+
+components:
+  schemas:
+
+    chapterFull:
+      type: object
+      description: A book chapter with all nested sections and contents
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Unique identifier of the chapter
+        title:
+          type: string
+          description: Title of the chapter (e.g. "Bab 1 Berpikir Komputasional")
+        description:
+          type: string
+          description: Short description of the chapter
+        orderNumber:
+          type: integer
+          description: Display order of the chapter (1, 2, 3, ...)
+        estimatedHours:
+          type: integer
+          description: Estimated teaching hours for this chapter
+        coverImage:
+          type: string
+          description: URL or file path of the chapter cover image
+        sections:
+          type: array
+          description: List of sections/sub-chapters, ordered by orderNumber
+          items:
+            $ref: "#/components/schemas/sectionFull"
+
+    sectionFull:
+      type: object
+      description: A section/sub-chapter with all nested contents
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Unique identifier of the section
+        chapterId:
+          type: integer
+          format: int64
+          description: ID of the parent chapter
+        title:
+          type: string
+          description: Title of the section
+        type:
+          type: string
+          description: Section type category
+          enum:
+            - Overview
+            - LearningPreparation
+            - LearningActivity
+            - Assessment
+            - Reflection
+            - Resource
+            - Other
+        orderNumber:
+          type: integer
+          description: Display order of the section within the chapter
+        contents:
+          type: array
+          description: List of content items within this section, ordered by orderNumber
+          items:
+            $ref: "#/components/schemas/contentItem"
+
+    contentItem:
+      type: object
+      description: A single content block (paragraph, list, image, etc.)
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Unique identifier of the content item
+        sectionId:
+          type: integer
+          format: int64
+          description: ID of the parent section
+        title:
+          type: string
+          description: Optional title of the content block (may be empty string)
+        contentType:
+          type: string
+          description: >-
+            The type of this content block, used to determine the UI component to render:
+            - Paragraph: Plain text paragraph → render as <p>
+            - BulletList: Bullet list, items separated by \n → render as <ul><li>
+            - NumberedList: Numbered list, items separated by \n → render as <ol><li>
+            - Table: Markdown-style table with | separators → render as <table>
+            - Image: Image URL or path → render as <img>
+            - Quote: Important quote or callout → render as <blockquote>
+          enum:
+            - Paragraph
+            - BulletList
+            - NumberedList
+            - Table
+            - Image
+            - Quote
+        body:
+          type: string
+          description: >-
+            The main text content. Format varies by contentType:
+            - Paragraph: plain text string
+            - BulletList: items joined by newline (\n), each prefixed with "- "
+            - NumberedList: items joined by newline (\n), each prefixed with "1. "
+            - Table: Markdown table format with pipe (|) separators
+            - Image: URL or file path of the image
+            - Quote: plain text of the quote
+        orderNumber:
+          type: integer
+          description: Display order of this content within the section
+        startPage:
+          type: integer
+          description: Page number in the original PDF book where this content starts
+        endPage:
+          type: integer
+          description: Page number in the original PDF book where this content ends
+
+    seedImportResult:
+      type: object
+      description: Result of seed import operation
+      properties:
+        chapterId:
+          type: integer
+          format: int64
+          description: ID of the newly inserted chapter
+        sectionCount:
+          type: integer
+          description: Number of sections imported
+        contentCount:
+          type: integer
+          description: Number of content items imported

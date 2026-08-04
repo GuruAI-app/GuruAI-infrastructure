@@ -1,0 +1,18 @@
+[Unit]
+Description=GuruAI Backend .NET Web API
+After=network.target
+
+[Service]
+WorkingDirectory=/var/www/guruai
+ExecStart=/usr/bin/dotnet /var/www/guruai/GuruAI.API.dll
+Restart=always
+RestartSec=10
+KillSignal=SIGINT
+SyslogIdentifier=guruai
+
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://localhost:5000
+
+[Install]
+WantedBy=multi-user.target
