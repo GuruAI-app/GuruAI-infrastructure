@@ -127,3 +127,68 @@ bash infrastructures/scripts/seed.sh
 | OS | Linux (Ubuntu) |
 | .NET Runtime | .NET 10 |
 | Database | PostgreSQL (`guruai`) |
+
+---
+
+## 🐳 Deploy dengan Docker (Recommended)
+
+Setiap repo punya CI (GitHub Actions) yang otomatis **build & push image ke GHCR**
+setiap kali push ke branch utama:
+
+| Repo | Image GHCR |
+|------|-----------|
+| GuruAI-backend | `ghcr.io/guruai-app/guruai-backend` |
+| GuruAI-frontend | `ghcr.io/guruai-app/guruai-frontend` |
+| GuruAI-infrastructure | `ghcr.io/guruai-app/guruai-infrastructure` (nginx reverse proxy) |
+
+Tag yang tersedia: `latest`, `main`, `dev`, `sha-<commit>`.
+
+### 1. Buat file `.env` di VPS
+
+```bash
+cp .env.example .env
+nano .env            # isi POSTGRES_PASSWORD, API key AI, DOMAIN
+```
+
+### 2. Jalankan seluruh stack
+
+```bash
+docker compose -f docker-compose.deploy.yml pull
+docker compose -f docker-compose.deploy.yml up -d
+docker compose -f docker-compose.deploy.yml ps
+```
+
+Komposisinya:
+
+| Container | Port | Fungsi |
+|-----------|------|--------|
+| `guruai_proxy` | `80` | nginx → routing API ke backend, sisanya ke frontend |
+| `guruai_backend` | internal `5000` | ASP.NET Core API (migrasi DB jalan otomatis saat start) |
+| `guruai_frontend` | internal `80` | Flutter web (nginx) |
+| `guruai_db` | internal `5432` | PostgreSQL + pgvector |
+
+### 3. Import data seed (sekali saja)
+
+```bash
+curl -X POST http://localhost/import/seed
+curl -X POST http://localhost/rag/index     # butuh API key embedding
+```
+
+### 4. Update / rollback
+
+```bash
+docker compose -f docker-compose.deploy.yml pull && docker compose -f docker-compose.deploy.yml up -d
+
+# rollback ke tag tertentu
+BACKEND_TAG=sha-abc1234 docker compose -f docker-compose.deploy.yml up -d backend
+```
+
+> ⚠️ **Image GHCR default-nya private.** Supaya `docker pull` di VPS tidak perlu
+> login, ubah visibility ke **Public**: repo → tab *Packages* → pilih package →
+> *Package settings* → *Change visibility* → **Public**.
+> (Alternatif: tetap private, lalu `docker login ghcr.io` dengan PAT yang punya
+> scope `read:packages`.)
+
+> ℹ️ **Frontend**: nilai `API_BASE_URL` di-compile saat build. Setel repository
+> variable **`API_BASE_URL`** (repo frontend → Settings → Variables and secrets),
+> lalu jalankan ulang workflow-nya.

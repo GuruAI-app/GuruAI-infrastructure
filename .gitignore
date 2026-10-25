@@ -1,0 +1,9 @@
+# Secret lokal (jangan di-commit)
+.env
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
