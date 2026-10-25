@@ -17,7 +17,7 @@ server {
     #    (/chapters, /sections, /contents, /widget, /rag, dll)
     #    Penting: proxy_pass tanpa path agar URI asli dipertahankan.
     # ----------------------------------------------------------
-    location ~ ^/(chapters|sections|contents|widget|rag|import|weatherforecast|openapi|swagger)(/|$) {
+    location ~ ^/(chapters|sections|contents|widget|rag|import|weatherforecast|health|openapi|swagger)(/|$) {
         proxy_pass          ${BACKEND_UPSTREAM};
         proxy_http_version  1.1;
         proxy_set_header    Host              $host;
