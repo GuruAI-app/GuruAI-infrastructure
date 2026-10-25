@@ -1,6 +1,6 @@
 openapi: 3.0.0
 servers:
-  - url: "http://faridpens.my.id"
+  - url: "https://faridpens.my.id/portofolio/guruai/api"
     description: Production Server
   - url: "http://localhost:5043"
     description: Local Development Server
