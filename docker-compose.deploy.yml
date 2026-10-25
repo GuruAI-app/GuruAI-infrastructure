@@ -1,0 +1,77 @@
+# ============================================================
+# GuruAI — Full stack deployment (untuk VPS)
+#
+# Jalankan di VPS setelah `docker login ghcr.io`:
+#
+#   docker login ghcr.io
+#   docker compose -f docker-compose.deploy.yml pull
+#   docker compose -f docker-compose.deploy.yml up -d
+#
+# Image diambil dari GitHub Container Registry hasil CI:
+#   ghcr.io/guruai-app/guruai-backend
+#   ghcr.io/guruai-app/guruai-frontend
+#   ghcr.io/guruai-app/guruai-infrastructure
+# ============================================================
+
+name: guruai
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: guruai_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi di file .env}
+      POSTGRES_DB: ${POSTGRES_DB:-GuruAIDb}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-GuruAIDb}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ghcr.io/guruai-app/guruai-backend:${BACKEND_TAG:-latest}
+    container_name: guruai_backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:5000
+      ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=${POSTGRES_DB:-GuruAIDb};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}"
+      # Konfigurasi AI (opsional) — override lewat file .env
+      AI__Provider: ${AI_PROVIDER:-OpenAI}
+      AI__EmbeddingProvider: ${AI_EMBEDDING_PROVIDER:-Gemini}
+      AI__Gemini__ApiKey: ${GEMINI_API_KEY:-YOUR_GEMINI_API_KEY_HERE}
+      AI__OpenAI__ApiKey: ${OPENAI_API_KEY:-}
+      AI__OpenAI__Endpoint: ${OPENAI_ENDPOINT:-https://openrouter.ai/api/v1}
+    expose:
+      - "5000"
+    restart: unless-stopped
+
+  frontend:
+    image: ghcr.io/guruai-app/guruai-frontend:${FRONTEND_TAG:-latest}
+    container_name: guruai_frontend
+    expose:
+      - "80"
+    restart: unless-stopped
+
+  proxy:
+    image: ghcr.io/guruai-app/guruai-infrastructure:${INFRA_TAG:-latest}
+    container_name: guruai_proxy
+    depends_on:
+      - backend
+      - frontend
+    environment:
+      DOMAIN: ${DOMAIN:-*}
+      BACKEND_UPSTREAM: http://backend:5000
+      FRONTEND_UPSTREAM: http://frontend:80
+    ports:
+      - "80:80"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
